@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: Lint
+        run: |
+          ruff check src tests
+          ruff format --check src tests
+      - name: Test
+        run: pytest -q
+      - name: Smoke test the CLI on planted drift
+        run: |
+          drift-monitor demo --out /tmp/demo
+          set +e
+          drift-monitor check --reference /tmp/demo/reference.csv --current /tmp/demo/current.csv --markdown /tmp/demo/report.md
+          code=$?
+          set -e
+          test "$code" -eq 2
